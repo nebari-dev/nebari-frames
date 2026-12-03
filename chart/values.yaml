@@ -137,3 +137,8 @@ trustBundle:
 mcp:
   enabled: true
   publicUrl: ""
+  # The audience an MCP token must carry (OIDC_MCP_AUDIENCE). Empty means
+  # <public url>/mcp. Set it when tokens come with another audience, such as
+  # a Keycloak client id ("frames") that a token exchange asks for; clients
+  # that reach /mcp directly then need tokens with this audience too.
+  audience: ""

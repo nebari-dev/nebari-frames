@@ -47,6 +47,10 @@ spec:
             - name: FRAMES_PUBLIC_URL
               value: {{ $mcpURL | quote }}
             {{- end }}
+            {{- with .Values.mcp.audience }}
+            - name: OIDC_MCP_AUDIENCE
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- if include "nebari-frames.hasBranding" . }}
             - name: BRANDING_CONFIG_FILE
