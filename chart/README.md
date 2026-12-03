@@ -150,6 +150,7 @@ The server writes structured JSON logs to stdout, ready for collection by the pl
 | `nebariapp.auth.scopes` | OIDC scopes requested. Defaults to `openid`, `profile`, `email`. |
 | `mcp.enabled` | Mount the `/mcp` endpoint when a public URL is derivable | `true` |
 | `mcp.publicUrl` | Override the MCP public URL (else `https://<nebariapp.hostname>`) | `""` |
+| `mcp.audience` | Audience an MCP token must carry (`OIDC_MCP_AUDIENCE`); else `<public URL>/mcp` | `""` |
 
 Auth mode is chosen fail-closed: if `nebariapp.enabled` and `nebariapp.auth.enabled` are both true, the app uses the operator-provided OIDC secret. Otherwise, if `auth.devMode` is true, it runs with no auth. Otherwise it uses the self-managed `auth.oidc.*` values.
 

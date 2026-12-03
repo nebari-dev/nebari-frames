@@ -109,13 +109,31 @@ jobs:
             echo "::error::SSL_CERT_FILE rendered without trustBundle.configMapName set"
             exit 1
           fi
+      - name: Template renders (MCP audience)
+        run: |
+          helm template frames chart/ \
+            --set nebariapp.enabled=true \
+            --set nebariapp.hostname=frames.example.com \
+            --set seed.orgSlug=test-org \
+            --set seed.adminEmail=admin@example.com \
+            --set mcp.audience=frames \
+            > /tmp/render-mcpaudience.yaml
+          for want in 'name: OIDC_MCP_AUDIENCE' 'value: "frames"'; do
+            grep -qF "${want}" /tmp/render-mcpaudience.yaml \
+              || { echo "::error::mcp-audience render is missing: ${want}"; exit 1; }
+          done
+          # Unset, Frames defaults the audience to <public url>/mcp: no env var.
+          if grep -q 'OIDC_MCP_AUDIENCE' /tmp/render-nebariapp.yaml; then
+            echo "::error::OIDC_MCP_AUDIENCE rendered without mcp.audience set"
+            exit 1
+          fi
       - name: Validate rendered manifests (kubeconform)
         run: |
           # -ignore-missing-schemas is required because the NebariApp CRD has
           # no published JSON schema anywhere; do not remove this flag without
           # publishing one first.
           for f in /tmp/render-nebariapp.yaml /tmp/render-devmode.yaml \
-                   /tmp/render-trustbundle.yaml; do
+                   /tmp/render-trustbundle.yaml /tmp/render-mcpaudience.yaml; do
             echo "::group::kubeconform ${f}"
             # Pinned for the same reason golangci-lint is: a new release must
             # not change gate behavior without a deliberate bump. v0.8+ needs
