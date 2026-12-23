@@ -1,5 +1,4 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { expect, it, vi } from "vitest";
 
@@ -40,14 +39,19 @@ it("pre-fills the document with the name fixed and suggests a bumped version", a
       <Routes><Route path="/frames/:org/:name/edit" element={<FrameAuthoringPage mode="edit" />} /></Routes>
     </MemoryRouter>,
   );
-  // Identity is fixed after creation: the name renders as the title, not an input.
-  await waitFor(() => expect(screen.getByText("brand-voice")).toBeInTheDocument());
-  expect(screen.queryByLabelText(/frame name/i)).not.toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "New version of brand-voice" })).toBeInTheDocument();
+  // Identity is fixed after creation: the name is shown but cannot be typed in.
+  const nameInput = screen.getByLabelText(/^name$/i);
+  expect(nameInput).toHaveValue("brand-voice");
+  expect(nameInput).toHaveAttribute("readonly");
+  // The author is told what they are building on.
+  expect(screen.getByText(/starts from/i)).toHaveTextContent("Starts from v1.2.0.");
 
   // Sections carrying content are on the page without any adding.
-  expect(screen.getByDisplayValue("Cite benchmarks.")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Content / Rules" })).toHaveTextContent("Cite benchmarks."),
+  );
 
-  // The bumped version suggestion lives in the publish dialog.
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  expect(await screen.findByDisplayValue("1.2.1")).toBeInTheDocument();
+  // The bumped version suggestion is a field on the form.
+  expect(screen.getByLabelText(/^version$/i)).toHaveValue("1.2.1");
 });

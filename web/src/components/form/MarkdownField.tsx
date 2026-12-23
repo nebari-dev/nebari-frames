@@ -1,29 +1,40 @@
-import { useState } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
-import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { MarkdownView } from "@/components/MarkdownView";
-import { FieldError, useFieldError, errorProps } from "./FieldError";
+import { Controller, useFormContext } from "react-hook-form";
+import { FieldError, useFieldError, errorId } from "./FieldError";
+import { RichTextEditor } from "./RichTextEditor";
 
-export function MarkdownField({ name }: { name: `slots.${string}` }) {
-  const { register, control } = useFormContext();
-  const [preview, setPreview] = useState(false);
-  const value = useWatch({ control, name }) as string | undefined;
+// A prose field of the form: one Markdown string, edited as rich text or as
+// source. `label` names the control; the visible heading belongs to the caller.
+export function MarkdownField({
+  name,
+  label,
+  placeholder,
+  size,
+}: {
+  name: string;
+  label: string;
+  placeholder?: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const { control } = useFormContext();
   const error = useFieldError(name);
   return (
     <div className="space-y-1">
-      <div className="flex justify-end">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setPreview((p) => !p)}>
-          {preview ? "Edit" : "Preview"}
-        </Button>
-      </div>
-      {preview ? (
-        <div className="rounded-md border border-border p-3">
-          <MarkdownView source={value ?? ""} />
-        </div>
-      ) : (
-        <Textarea rows={6} {...register(name)} {...errorProps(name, error)} />
-      )}
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <RichTextEditor
+            label={label}
+            value={(field.value as string | undefined) ?? ""}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={placeholder}
+            size={size}
+            invalid={!!error}
+            describedBy={error ? errorId(name) : undefined}
+          />
+        )}
+      />
       <FieldError name={name} />
     </div>
   );

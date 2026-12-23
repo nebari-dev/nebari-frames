@@ -1,8 +1,24 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi, beforeEach } from "vitest";
 import { ConnectError, Code } from "@connectrpc/connect";
+
+// Base UI's Radio builds a PointerEvent when it is clicked, and jsdom has no
+// such constructor. A MouseEvent with the pointer fields it reads is enough to
+// let a test pick a template. Scoped to this file on purpose: with the
+// constructor defined globally, the menu tests elsewhere stop opening their
+// menus from the synthetic pointer events they fire.
+class PointerEventPolyfill extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 0;
+    this.pointerType = init.pointerType ?? "mouse";
+  }
+}
+vi.stubGlobal("PointerEvent", PointerEventPolyfill);
 
 const useQueryMock = vi.fn();
 const useMutationMock = vi.fn();
@@ -27,9 +43,9 @@ const templateList = {
   error: null,
   isFetchedAfterMount: true,
   data: {
-    // A chosen template is also a fetched one - the page withholds the form
-    // until the seed lands - so this default carries the row alongside the
-    // list. Each reader looks at its own key.
+    // A chosen template is also a fetched one - the sections below the basics
+    // wait for the seed - so this default carries the row alongside the list.
+    // Each reader looks at its own key.
     template: {
       id: "builtin:blank",
       title: "Blank",
@@ -42,6 +58,7 @@ const templateList = {
     templates: [
       { id: "builtin:blank", title: "Blank", description: "Empty.", builtin: true },
       { id: "builtin:domain-vocabulary", title: "Domain Vocabulary", description: "Terms.", builtin: true },
+      { id: "01JORGTEMPLATE0000000000AB", title: "Our House Style", description: "Ours.", builtin: false },
     ],
   },
 };
@@ -61,31 +78,32 @@ function renderAt(path: string) {
   );
 }
 
-it("shows the picker at /frames/new with no template chosen", () => {
+it("puts the template choice on the form, starting from Blank", () => {
   renderAt("/frames/new");
-  expect(screen.getByRole("heading", { name: /built-in/i })).toBeInTheDocument();
-  // The authoring form must not be on the page yet.
-  expect(screen.queryByLabelText(/frame name/i)).not.toBeInTheDocument();
+  const selector = screen.getByRole("radiogroup", { name: /template/i });
+  expect(within(selector).getByRole("radio", { name: /blank/i })).toBeChecked();
+  expect(within(selector).getByRole("radio", { name: /domain vocabulary/i })).not.toBeChecked();
+  // The form is there with it: choosing a template is not a screen to get past.
+  expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Content / Rules" })).toBeInTheDocument();
 });
 
-it("navigates to the seeded form when a template is chosen", async () => {
+it("marks an org template as the organization's own", () => {
   renderAt("/frames/new");
-  await userEvent.click(screen.getByRole("button", { name: /domain vocabulary/i }));
-  // Choosing a template puts it in the URL, so the choice is linkable and a
-  // reload does not lose it.
-  expect(screen.queryByRole("heading", { name: /built-in/i })).not.toBeInTheDocument();
-  expect(screen.getByLabelText(/frame name/i)).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: /our house style/i })).toHaveTextContent(/your organization/i);
+  expect(screen.getByRole("radio", { name: /blank/i })).not.toHaveTextContent(/your organization/i);
 });
 
-it("skips the picker when a template is already in the URL", () => {
-  renderAt("/frames/new?template=builtin:blank");
-  expect(screen.queryByRole("heading", { name: /built-in/i })).not.toBeInTheDocument();
-  expect(screen.getByLabelText(/frame name/i)).toBeInTheDocument();
+it("selects the template named in the URL", () => {
+  mockQueries(vocabularyTemplate);
+  renderAt("/frames/new?template=builtin:domain-vocabulary");
+  expect(screen.getByRole("radio", { name: /domain vocabulary/i })).toBeChecked();
+  expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
 });
 
-it("skips the picker for the .frame.md import path", () => {
+it("offers no template choice on the .frame.md import path", () => {
   renderAt("/frames/new?import=1");
-  expect(screen.queryByRole("heading", { name: /built-in/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
 });
 
 const vocabularyTemplate = {
@@ -115,6 +133,20 @@ const orgTemplateWithPrefill = {
 // convention already used in FrameAuthoringPage.edit.test.tsx and
 // FrameDetailPage.test.tsx), so the mock keeps answering correctly across the
 // re-renders a keystroke in the form causes.
+// Answers getFrameTemplate by the id asked for, for tests that change the
+// choice on the form.
+function mockTemplatesById(byId: Record<string, unknown>) {
+  useQueryMock.mockImplementation((method: unknown, input: unknown) => {
+    if (method === FrameService.method.getFrameTemplate) {
+      const template = byId[(input as { id: string }).id];
+      return { isLoading: false, error: null, isFetchedAfterMount: true, data: { template } };
+    }
+    return { isLoading: false, error: null, isFetchedAfterMount: true, data: templateList.data };
+  });
+}
+
+const blankTemplate = templateList.data.template;
+
 function mockQueries(template: unknown) {
   useQueryMock.mockImplementation((method: unknown) => {
     if (method === FrameService.method.getFrameTemplate) {
@@ -128,7 +160,7 @@ it("pre-adds the required and recommended sections and hides optional ones", () 
   mockQueries(vocabularyTemplate);
   renderAt("/frames/new?template=builtin:domain-vocabulary");
   expect(screen.getByRole("heading", { name: /^terminology$/i })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: /^rules$/i })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /^content \/ rules$/i })).toBeInTheDocument();
   // Optional slots stay behind "+ Add section": a template narrows the
   // decisions rather than reopening all ten.
   expect(screen.queryByRole("heading", { name: /^architecture$/i })).not.toBeInTheDocument();
@@ -142,12 +174,65 @@ it("shows the template's note in place of the generic hint", () => {
 });
 
 it("withholds the remove control on a required section but offers it on a recommended one", () => {
-  mockQueries(vocabularyTemplate);
+  mockQueries({
+    ...vocabularyTemplate,
+    fieldRules: { terminology: { level: 3, note: "" }, norms: { level: 2, note: "" } },
+  });
   renderAt("/frames/new?template=builtin:domain-vocabulary");
   // Removing a required section guarantees a publish failure, so it is not
-  // offered. A recommended one is genuinely optional.
-  const removes = screen.getAllByRole("button", { name: /remove section/i });
-  expect(removes).toHaveLength(1);
+  // offered. A recommended one is genuinely optional. Each says why it is on
+  // the form at all.
+  const terminology = screen.getByRole("heading", { name: /^terminology$/i }).closest("section")!;
+  expect(within(terminology).getByText(/required by template/i)).toBeInTheDocument();
+  expect(within(terminology).queryByRole("button", { name: /remove section/i })).not.toBeInTheDocument();
+  const norms = screen.getByRole("heading", { name: /^norms$/i }).closest("section")!;
+  expect(within(norms).getByText(/suggested by template/i)).toBeInTheDocument();
+  expect(within(norms).getByRole("button", { name: /remove section/i })).toBeInTheDocument();
+});
+
+it("changes the sections on the form when another template is picked", async () => {
+  mockTemplatesById({
+    "builtin:blank": blankTemplate,
+    "builtin:domain-vocabulary": vocabularyTemplate,
+  });
+  renderAt("/frames/new");
+  expect(screen.queryByRole("heading", { name: /^terminology$/i })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("radio", { name: /domain vocabulary/i }));
+  expect(await screen.findByRole("heading", { name: /^terminology$/i })).toBeInTheDocument();
+
+  // And back: an empty section the last template asked for does not linger.
+  await userEvent.click(screen.getByRole("radio", { name: /blank/i }));
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: /^terminology$/i })).not.toBeInTheDocument(),
+  );
+});
+
+it("keeps what the author wrote across a template change, and drops a prefill nobody touched", async () => {
+  mockTemplatesById({
+    "builtin:blank": blankTemplate,
+    "01JORGTEMPLATE0000000000AB": orgTemplateWithPrefill,
+  });
+  const first = renderAt("/frames/new?template=01JORGTEMPLATE0000000000AB");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "vocab");
+  expect(screen.getByDisplayValue("Slot")).toBeInTheDocument();
+
+  // Untouched: the prefill belonged to the template, so it leaves with it.
+  await userEvent.click(screen.getByRole("radio", { name: /blank/i }));
+  await waitFor(() => expect(screen.queryByDisplayValue("Slot")).not.toBeInTheDocument());
+  // The name is the author's and was never the template's to take.
+  expect(screen.getByLabelText(/^name$/i)).toHaveValue("vocab");
+  first.unmount();
+
+  // Edited: the same content is now the author's own, and stays.
+  renderAt("/frames/new?template=01JORGTEMPLATE0000000000AB");
+  const term = screen.getByDisplayValue("Frame");
+  await userEvent.clear(term);
+  await userEvent.type(term, "Frame v2");
+  await userEvent.click(screen.getByRole("radio", { name: /blank/i }));
+  await waitFor(() => expect(screen.getByRole("radio", { name: /blank/i })).toBeChecked());
+  expect(screen.getByDisplayValue("Frame v2")).toBeInTheDocument();
+  expect(screen.getByDisplayValue("Slot")).toBeInTheDocument();
 });
 
 it("populates prefilled content and lets it be edited", async () => {
@@ -168,7 +253,7 @@ it("seeds nothing when the template is blank", () => {
     prefill: new TextEncoder().encode("slots: {}\n"), fieldRules: {},
   });
   renderAt("/frames/new?template=builtin:blank");
-  expect(screen.getByLabelText(/frame name/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: /^terminology$/i })).not.toBeInTheDocument();
 });
 
@@ -178,13 +263,9 @@ it("sends the chosen template id when publishing", async () => {
   mockQueries(vocabularyTemplate);
   renderAt("/frames/new?template=builtin:domain-vocabulary");
 
-  await userEvent.type(screen.getByLabelText(/frame name/i), "vocab");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "vocab");
   await userEvent.type(screen.getByLabelText(/^description$/i), "Our terms");
-  // The header button only opens the publish dialog; the dialog's own button
-  // is what actually submits, so clicking just the first would assert against
-  // a form that never published.
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
 
   expect(mutateAsync).toHaveBeenCalled();
   const arg = mutateAsync.mock.calls[0][0];
@@ -211,10 +292,9 @@ it("puts a required-slot violation under that section", async () => {
   mockQueries(vocabularyTemplate);
   renderAt("/frames/new?template=builtin:domain-vocabulary");
 
-  await userEvent.type(screen.getByLabelText(/frame name/i), "vocab");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "vocab");
   await userEvent.type(screen.getByLabelText(/^description$/i), "Our terms");
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
 
   const message = await screen.findByText(/required by the "Domain Vocabulary" template/i);
   expect(message).toBeInTheDocument();
@@ -224,21 +304,26 @@ it("puts a required-slot violation under that section", async () => {
   expect(section).toContainElement(message);
 });
 
-it("explains a failed template list instead of drawing an empty picker", async () => {
+it("explains a failed template list instead of drawing no choices", async () => {
   // What a dev database missing the frame_templates table actually produces.
   // The built-ins are compiled into the binary, so "no templates" is never the
-  // truth here: an empty picker would be the page lying about why it is empty.
+  // truth here: an empty selector would be the page lying about why it is empty.
   const refetch = vi.fn();
-  useQueryMock.mockReturnValue({
-    isLoading: false,
-    error: new ConnectError("no such table: frame_templates", Code.Internal),
-    isFetchedAfterMount: true,
-    data: undefined,
-    refetch,
+  useQueryMock.mockImplementation((method: unknown) => {
+    if (method === FrameService.method.listFrameTemplates) {
+      return {
+        isLoading: false,
+        error: new ConnectError("no such table: frame_templates", Code.Internal),
+        isFetchedAfterMount: true,
+        data: undefined,
+        refetch,
+      };
+    }
+    return templateList;
   });
   renderAt("/frames/new");
 
-  expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
+  expect(screen.getByText("Templates could not be loaded")).toBeInTheDocument();
   // A fixed sentence, not the server's text: every other read failure in this
   // app states one, because storage detail is not something a reader can act
   // on and retrying is.
@@ -267,15 +352,33 @@ it("offers a way out when the chosen template cannot be read", async () => {
   });
   renderAt("/frames/new?template=01JGONE");
 
-  expect(screen.queryByLabelText(/frame name/i)).not.toBeInTheDocument();
-  expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
+  expect(screen.getByText("This template could not be loaded")).toBeInTheDocument();
   // A fetch can succeed on a second attempt, so the retry belongs here.
   expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+  // Nothing to write into and nothing to publish until a readable template is
+  // chosen: the sections are the template's to decide, and the bad id would
+  // ride along on the publish.
+  expect(screen.queryByRole("textbox", { name: "Content / Rules" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /publish frame/i })).toBeDisabled();
 
-  // Back to the picker, with the bad id cleared from the URL rather than left
-  // for the next publish to carry.
-  await userEvent.click(screen.getByRole("button", { name: /choose a different template/i }));
-  expect(screen.getByRole("heading", { name: /built-in/i })).toBeInTheDocument();
+  // The way out is the selector right above: picking a template that can be
+  // read replaces the bad id in the URL and brings the form back.
+  useQueryMock.mockImplementation((method: unknown, input: unknown) => {
+    if (method === FrameService.method.getFrameTemplate && (input as { id: string }).id === "01JGONE") {
+      return {
+        isLoading: false,
+        error: new ConnectError('no template "01JGONE"', Code.NotFound),
+        isFetchedAfterMount: true,
+        data: undefined,
+        refetch,
+      };
+    }
+    return templateList;
+  });
+  await userEvent.click(screen.getByRole("radio", { name: /blank/i }));
+  expect(await screen.findByRole("textbox", { name: "Content / Rules" })).toBeInTheDocument();
+  expect(screen.queryByText("This template could not be loaded")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /publish frame/i })).toBeEnabled();
 });
 
 it("keeps an in-progress form when a later fetch of the chosen template fails", async () => {
@@ -297,7 +400,7 @@ it("keeps an in-progress form when a later fetch of the chosen template fails", 
     return templateList;
   });
   const { rerender } = renderAt("/frames/new?template=builtin:domain-vocabulary");
-  await userEvent.type(screen.getByLabelText(/frame name/i), "vocab");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "vocab");
 
   failing = true;
   rerender(
@@ -308,7 +411,7 @@ it("keeps an in-progress form when a later fetch of the chosen template fails", 
     </MemoryRouter>,
   );
 
-  expect(screen.getByLabelText(/frame name/i)).toHaveValue("vocab");
+  expect(screen.getByLabelText(/^name$/i)).toHaveValue("vocab");
   expect(screen.queryByText(/could not be loaded/i)).not.toBeInTheDocument();
 });
 
@@ -334,11 +437,13 @@ it("seeds the create form only from a prefill fetched after this mount", async (
 
   const { rerender } = renderAt("/frames/new?template=01JORGTEMPLATE0000000000AB");
   expect(screen.queryByDisplayValue("Stale")).not.toBeInTheDocument();
-  // And no editable form yet either: `reset` replaces form state wholesale, so
-  // anything typed in this window - which refetchOnMount: "always" guarantees
-  // is at least one round trip - would be silently discarded when the seed
-  // lands.
-  expect(screen.queryByLabelText(/frame name/i)).not.toBeInTheDocument();
+  // And no sections yet either: they are what the seed decides, and
+  // refetchOnMount: "always" guarantees it is at least one round trip away.
+  expect(screen.queryByRole("textbox", { name: "Content / Rules" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /publish frame/i })).toBeDisabled();
+  // The basics are editable meanwhile, because the seed merges into the form
+  // instead of replacing it.
+  await userEvent.type(screen.getByLabelText(/^name$/i), "vocab");
 
   fetched = true;
   rerender(
@@ -349,8 +454,8 @@ it("seeds the create form only from a prefill fetched after this mount", async (
     </MemoryRouter>,
   );
   expect(await screen.findByDisplayValue("Frame")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^name$/i)).toHaveValue("vocab");
 });
-
 
 it("does not seed from a cached prefill when the fetch that ran on mount failed", async () => {
   // query-core counts a FAILED fetch in isFetchedAfterMount too
@@ -381,7 +486,7 @@ it("does not seed from a cached prefill when the fetch that ran on mount failed"
 
   expect(screen.queryByDisplayValue("Stale")).not.toBeInTheDocument();
   // Nothing was seeded, so this is still the dead end it looks like.
-  expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
+  expect(screen.getByText("This template could not be loaded")).toBeInTheDocument();
 });
 
 it("treats a template whose stored content will not decode as a dead end", async () => {
@@ -403,11 +508,11 @@ it("treats a template whose stored content will not decode as a dead end", async
   });
   renderAt("/frames/new?template=01JORGTEMPLATE0000000000AB");
 
-  expect(await screen.findByText(/could not be loaded/i)).toBeInTheDocument();
+  expect(await screen.findByText("This template could not be loaded")).toBeInTheDocument();
   expect(screen.getByText(/starting content could not be read/i)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /choose a different template/i })).toBeInTheDocument();
   // But no retry: the stored bytes are the input, so a refetch returns the
-  // same content and redraws this same screen.
+  // same content and redraws this same message.
   expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText(/frame name/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Content / Rules" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /publish frame/i })).toBeDisabled();
 });

@@ -5,6 +5,12 @@ import { SLOT_SECTIONS, type SlotSectionDef } from "@/lib/slot-sections";
 // response can be handed straight in.
 export type TemplateRules = Record<string, { level: Requirement; note: string }>;
 
+// The built-in a new Frame starts from until the author picks another.
+// Mirrors BlankTemplateID in backend/internal/frames/templates.go. Blank is a
+// real template there, so "no choice yet" takes the same path as any other
+// choice instead of being a second, template-less way to create a Frame.
+export const BLANK_TEMPLATE_ID = "builtin:blank";
+
 /**
  * The sections a template wants an author to see up front: required and
  * recommended, in schema order. Optional slots stay behind "+ Add section" -

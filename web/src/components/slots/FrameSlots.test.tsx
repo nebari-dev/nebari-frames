@@ -17,7 +17,7 @@ it("renders populated slots and hides empty ones", () => {
   render(<FrameSlots doc={doc} />);
   expect(screen.getByText("Terminology")).toBeInTheDocument();
   expect(screen.getByText("customer")).toBeInTheDocument();
-  expect(screen.getByText("Rules")).toBeInTheDocument();
+  expect(screen.getByText("Content / Rules")).toBeInTheDocument();
   expect(screen.getByText("Goals")).toBeInTheDocument();
   expect(screen.queryByText("Skills")).not.toBeInTheDocument();
   expect(screen.queryByText("Style")).not.toBeInTheDocument();

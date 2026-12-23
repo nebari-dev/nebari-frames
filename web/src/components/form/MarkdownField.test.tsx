@@ -1,19 +1,29 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useForm, FormProvider } from "react-hook-form";
 import { expect, it } from "vitest";
-import type { ReactNode } from "react";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { MarkdownField } from "./MarkdownField";
 
-function Wrap({ children }: { children: ReactNode }) {
+function Harness() {
   const methods = useForm({ defaultValues: { slots: { goals: "# Hello" } } });
-  return <FormProvider {...methods}>{children}</FormProvider>;
+  const goals = useWatch({ control: methods.control, name: "slots.goals" });
+  return (
+    <FormProvider {...methods}>
+      <MarkdownField name="slots.goals" label="Goals" />
+      <output>{goals}</output>
+    </FormProvider>
+  );
 }
 
-it("toggles between textarea and rendered preview", async () => {
-  render(<Wrap><MarkdownField name="slots.goals" /></Wrap>);
-  expect(screen.getByRole("textbox")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: /preview/i }));
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument();
+it("writes the Markdown source into the form", async () => {
+  render(<Harness />);
+  // A top-level heading is outside what the rich view draws, so this field
+  // opens on its source.
+  const source = screen.getByRole("textbox", { name: "Goals Markdown" });
+  expect(source).toHaveValue("# Hello");
+  await userEvent.clear(source);
+  await userEvent.type(source, "Be clear.");
+  expect(screen.getByRole("status")).toHaveTextContent("Be clear.");
+  // Now that the heading is gone, rich text is on offer again.
+  expect(screen.getByRole("tab", { name: "Rich text" })).not.toHaveAttribute("aria-disabled", "true");
 });

@@ -10,7 +10,7 @@ import { BulletList } from "./BulletList";
 export function FrameSlots({ doc }: { doc: FrameDoc }) {
   const s = doc.slots;
   return (
-    <div className="divide-y">
+    <div className="divide-y divide-border">
       {SLOT_SECTIONS.filter((def) => sectionHasContent(def, s)).map((def) => (
         <SlotSection key={def.key} title={def.label}>
           {def.kind === "terms" && <TerminologyList terms={s.terminology ?? []} />}

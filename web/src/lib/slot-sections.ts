@@ -27,9 +27,12 @@ export const SLOT_SECTIONS: SlotSectionDef[] = [
   {
     key: "rules",
     path: "slots.rules",
-    label: "Rules",
+    // The slot is `rules` in the schema and `## Rules` in a .frame.md; the
+    // label is wider because this is where most authors put the body of a
+    // Frame, and "Rules" alone read as a place for a special kind of content.
+    label: "Content / Rules",
     kind: "list",
-    hint: "Hard constraints the AI must follow. One rule per entry.",
+    hint: "What the AI must follow, as plain statements. One per bullet.",
   },
   {
     key: "skills",
