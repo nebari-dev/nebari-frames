@@ -6,7 +6,7 @@ import rehypeSanitize from "rehype-sanitize";
 // schema allows standard markdown elements only.
 export function MarkdownView({ source }: { source: string }) {
   return (
-    <div className="prose prose-sm max-w-none dark:prose-invert">
+    <div className="md-content">
       <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
         {source}
       </Markdown>

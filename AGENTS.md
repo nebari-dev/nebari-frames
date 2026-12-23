@@ -156,10 +156,35 @@ store.Repository**.
     per target, so a boolean is its identity, while the authoring page's template comes from
     `?template=` and can change while the page stays mounted, so it latches on the id it seeded
     from.
-  - A form seeded from a query does not render editable before the seed lands. Both template
-    surfaces withhold it (a skeleton, or the dialog's), because `reset` replaces form state
-    wholesale and `refetchOnMount: "always"` guarantees the seed arrives a round trip after the
-    first render - so anything typed in between would vanish.
+  - A seed must never cost the author what they typed, and the two template surfaces get there
+    differently. The template edit dialog seeds with `reset`, which replaces form state
+    wholesale, so it withholds the form (a skeleton) until the seed lands: `refetchOnMount:
+    "always"` guarantees that is a round trip after the first render. The authoring page cannot
+    withhold, because its template selector sits on the form and the choice can change after the
+    author has started writing. Its seed merges instead: per slot, content the author typed or
+    changed stays, an untouched prefill from the previous template is replaced or cleared, and an
+    empty slot takes the new prefill. Name and description stay editable throughout; only the
+    sections below them wait for the seed, and Publish is disabled until it lands, because the
+    template id rides on every publish.
+  - Every multi-line text field is `RichTextEditor` (`components/form/`): TipTap over a Markdown
+    value, with a Rich text and a Markdown view. Markdown is what it stores and emits. It writes
+    back only on a real edit, so opening a field does not re-serialize it. `lib/rich-text.ts`
+    lists what the rich view cannot draw (tables, task lists, images, raw HTML, `#`/`##`
+    headings); a field holding any of those opens in Markdown and stays there rather than lose
+    them. The whole-document `.frame.md` editor is the exception and stays a plain source box:
+    its YAML frontmatter is not Markdown.
+  - A list slot (rules, skills, prompts) is still stored as an array of strings but is edited as
+    one document, one entry per bullet. `lib/list-markdown.ts` is the only place that mapping
+    lives. `ListEditor` keeps the author's own Markdown beside the list it parses to, and only
+    regenerates the text when the list changes from outside; rendering it back on every keystroke
+    would rewrite what they are typing.
+  - The `rules` slot is labeled "Content / Rules" and is always on the authoring form, drawn
+    first and never removable. The other nine slots appear when a template asks for them, when
+    they hold content, or when the author adds them. The slot key and the `## Rules` heading in
+    a `.frame.md` are unchanged.
+  - jsdom cannot type into a contenteditable, so page tests write through a field's Markdown view.
+    Base UI's Radio needs a `PointerEvent` constructor jsdom lacks; the template test stubs one in
+    that file only, because defining it globally stops the menu tests from opening their menus.
   - `react-hooks/set-state-in-effect` reports at most one violation per effect, so a second
     `setState` in the same effect can look clean while being the same construct. Do not read the
     linter's silence as a constraint, and do not add a `setTimeout` claiming to satisfy a rule

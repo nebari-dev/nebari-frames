@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
@@ -19,10 +19,9 @@ vi.mock("react-router", async (orig) => ({
 const mutateMock = vi.fn();
 vi.mock("@connectrpc/connect-query", () => ({
   useQuery: () => ({
-    // Rendering past the picker means a template was chosen AND fetched: the
-    // page withholds the form until the seed lands, because reset() would
-    // otherwise discard anything typed in the meantime. One object serves both
-    // readers - each looks at its own key.
+    // The sections below the basics wait for the chosen template to be
+    // fetched, so the mock answers that fetch too. One object serves every
+    // reader - each looks at its own key.
     data: {
       org: { slug: "openteams" },
       template: {
@@ -53,9 +52,7 @@ function pointerClick(el: Element) {
   fireEvent.click(el);
 }
 
-// The real create path now starts at the template picker; these tests exercise
-// the authoring form itself, so they render past it with a template already
-// chosen in the URL, same as a user who just picked one.
+// Blank is spelled out in the URL, as it is once an author has clicked it.
 function renderCreate() {
   render(
     <MemoryRouter initialEntries={["/frames/new?template=builtin:blank"]}>
@@ -65,21 +62,29 @@ function renderCreate() {
 }
 
 async function fillIdentity() {
-  await userEvent.type(screen.getByLabelText(/frame name/i), "brand-voice");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "brand-voice");
   await userEvent.type(screen.getByLabelText(/^description$/i), "desc");
 }
 
-// Version and changelog live in the publish dialog, not on the page.
-async function publishViaDialog() {
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+// Version and changelog are fields at the foot of the form, so publishing is
+// one click on the bar that stays in view.
+async function publish() {
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
+}
+
+// The rich text view is a contenteditable, which jsdom cannot type into, so
+// tests write through the same field's Markdown view.
+async function typeMarkdown(label: string, text: string) {
+  const modes = screen.getByRole("tablist", { name: `${label} editing mode` });
+  await userEvent.click(within(modes).getByRole("tab", { name: "Markdown" }));
+  await userEvent.type(screen.getByRole("textbox", { name: `${label} Markdown` }), text);
 }
 
 it("publishes a filled document and calls the mutation", async () => {
   mutateMock.mockReset();
   renderCreate();
   await fillIdentity();
-  await publishViaDialog();
+  await publish();
   await waitFor(() => expect(mutateMock).toHaveBeenCalled());
   const arg = mutateMock.mock.calls[0][0];
   const yaml = new TextDecoder().decode(arg.content);
@@ -92,30 +97,46 @@ it("writes a spec visibility into the published document", async () => {
   mutateMock.mockReset();
   renderCreate();
   await fillIdentity();
-  await publishViaDialog();
+  await publish();
   await waitFor(() => expect(mutateMock).toHaveBeenCalled());
   expect(new TextDecoder().decode(mutateMock.mock.calls[0][0].content)).toMatch(
     /visibility: internal/,
   );
 });
 
-it("starts with no content sections and adds one from the menu", async () => {
+it("always shows the content section and adds others from the menu", async () => {
   mutateMock.mockReset();
   renderCreate();
-  // The document starts as identity + composition only - no slot editors.
-  expect(screen.queryByRole("heading", { name: "Rules" })).not.toBeInTheDocument();
+  // A blank frame is identity plus one place to write - no other slot editors.
+  expect(screen.getByRole("heading", { name: "Content / Rules" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Content / Rules" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Skills" })).not.toBeInTheDocument();
 
   pointerClick(screen.getByRole("button", { name: /add section/i }));
-  pointerClick(await screen.findByRole("menuitem", { name: /rules/i }));
+  // The content section is already on the form, so the menu does not offer it.
+  expect(screen.queryByRole("menuitem", { name: /content \/ rules/i })).not.toBeInTheDocument();
+  pointerClick(await screen.findByRole("menuitem", { name: /skills/i }));
 
-  expect(await screen.findByRole("heading", { name: "Rules" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /add rule/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Skills" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Skills" })).toBeInTheDocument();
 });
 
-// Server violations arrive with bracket paths ("slots.rules[0]") while inputs
-// register dotted ones ("slots.rules.0"). They must still meet on the input
-// that caused them.
-it("surfaces a server violation on the slot row that caused it", async () => {
+it("publishes each bullet of the content section as one rule", async () => {
+  mutateMock.mockReset();
+  mutateMock.mockResolvedValue({});
+  renderCreate();
+  await fillIdentity();
+  await typeMarkdown("Content / Rules", "- Cite benchmarks.{enter}- No hype.");
+  await publish();
+  await waitFor(() => expect(mutateMock).toHaveBeenCalled());
+  const yaml = new TextDecoder().decode(mutateMock.mock.calls[0][0].content);
+  expect(yaml).toMatch(/rules:\n\s+- Cite benchmarks\.\n\s+- No hype\./);
+});
+
+// Server violations arrive with bracket paths ("slots.rules[0]") while the
+// form keys errors by dotted ones ("slots.rules.0"). They must still meet
+// under the editor that holds the entry.
+it("surfaces a server violation under the section whose entry caused it", async () => {
   mutateMock.mockReset();
   const fv = create(FieldViolationsSchema, {
     violations: [{ field: "slots.rules[0]", message: "must not be empty" }],
@@ -128,16 +149,17 @@ it("surfaces a server violation on the slot row that caused it", async () => {
   renderCreate();
   await fillIdentity();
 
-  pointerClick(screen.getByRole("button", { name: /add section/i }));
-  pointerClick(await screen.findByRole("menuitem", { name: /rules/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /add rule/i }));
   // A client-side-valid rule, so the publish reaches the (mocked) server and
   // the violation that comes back is the one being mapped.
-  const boxes = screen.getAllByRole("textbox");
-  await userEvent.type(boxes[boxes.length - 1], "Some rule");
+  await typeMarkdown("Content / Rules", "- Some rule");
 
-  await publishViaDialog();
+  await publish();
   await waitFor(() => expect(mutateMock).toHaveBeenCalled());
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("must not be empty");
+  const message = await screen.findByText("Entry 1: must not be empty");
+  expect(message.closest("section")).toContainElement(
+    screen.getByRole("heading", { name: "Content / Rules" }),
+  );
+  // The bar says something failed, since the field may be scrolled out of view.
+  expect(screen.getByText(/fix the highlighted fields/i)).toBeInTheDocument();
 });

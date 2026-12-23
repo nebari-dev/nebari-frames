@@ -103,7 +103,7 @@ function TemplateSlotSection({ def }: { def: SlotSectionDef }) {
       {def.kind === "list" && (
         <ListEditor name={def.path as `slots.${"rules" | "skills" | "prompts"}`} label={def.label} />
       )}
-      {def.kind === "prose" && <MarkdownField name={def.path} />}
+      {def.kind === "prose" && <MarkdownField name={def.path} label={def.label} />}
       <FieldRuleEditor slotKey={def.key} label={def.label} />
     </section>
   );

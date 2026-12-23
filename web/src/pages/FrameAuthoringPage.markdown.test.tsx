@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi, beforeEach } from "vitest";
@@ -53,22 +53,12 @@ import { FrameAuthoringPage } from "./FrameAuthoringPage";
 
 const encode = (s: string) => new TextEncoder().encode(s);
 
-// Base UI menus do not open from userEvent.click under jsdom; drive them with
-// explicit pointer events (see Header.test.tsx).
-function pointerClick(el: Element) {
-  fireEvent.pointerDown(el);
-  fireEvent.pointerUp(el);
-  fireEvent.click(el);
-}
-
 beforeEach(() => {
   convertMock.mockReset();
   publishMock.mockReset();
 });
 
-// The real create path now starts at the template picker; these tests exercise
-// the authoring form itself, so they render past it with a template already
-// chosen in the URL, same as a user who just picked one.
+// Blank is spelled out in the URL, as it is once an author has clicked it.
 function renderCreate() {
   return render(
     <MemoryRouter initialEntries={["/frames/new?template=builtin:blank"]}>
@@ -77,10 +67,10 @@ function renderCreate() {
   );
 }
 
-// Markdown is a secondary mode behind the overflow menu, not a header toggle.
+// Editing the whole frame as one .frame.md is a secondary mode, reached from
+// the page header.
 async function openMarkdownMode() {
-  pointerClick(screen.getByRole("button", { name: /more actions/i }));
-  pointerClick(await screen.findByRole("menuitem", { name: /edit as markdown/i }));
+  await userEvent.click(screen.getByRole("button", { name: /edit as markdown/i }));
 }
 
 it("Edit as Markdown converts the document and shows the .frame.md source", async () => {
@@ -88,7 +78,7 @@ it("Edit as Markdown converts the document and shows the .frame.md source", asyn
   convertMock.mockImplementation((_req, opts) => opts.onSuccess({ markdown: encode(md) }));
 
   renderCreate();
-  await userEvent.type(screen.getByLabelText(/frame name/i), "brand-voice");
+  await userEvent.type(screen.getByLabelText(/^name$/i), "brand-voice");
   await openMarkdownMode();
 
   await waitFor(() => expect(convertMock).toHaveBeenCalled());
@@ -118,7 +108,7 @@ it("shows a structural error and stays in Markdown when the source will not pars
   await openMarkdownMode();
   await screen.findByLabelText(/frame markdown source/i);
 
-  await userEvent.click(screen.getByRole("button", { name: /back to editor/i }));
+  await userEvent.click(screen.getByRole("button", { name: /back to form/i }));
 
   expect(await screen.findByText(/unknown section "## Ways of Working"/)).toBeInTheDocument();
   // Still in Markdown: the parse must succeed before the document can take over.
@@ -135,11 +125,11 @@ it("publishing from Markdown converts first, then publishes the canonical YAML",
   await openMarkdownMode();
   await screen.findByLabelText(/frame markdown source/i);
 
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  // In Markdown mode the version comes from the frontmatter, so the dialog
-  // offers no version input - only the changelog and the confirm.
+  // In Markdown mode the version comes from the frontmatter, so the form
+  // offers no version input - only the changelog.
   expect(screen.queryByPlaceholderText("1.0.0")).not.toBeInTheDocument();
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+  expect(screen.getByRole("textbox", { name: "What changed" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
 
   await waitFor(() => expect(publishMock).toHaveBeenCalled());
   expect(new TextDecoder().decode(publishMock.mock.calls[0][0].content)).toBe(yaml);
@@ -159,8 +149,7 @@ it("carries the chosen template id through a Markdown-mode publish, and none whe
   const templated = renderCreate();
   await openMarkdownMode();
   await screen.findByLabelText(/frame markdown source/i);
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
 
   await waitFor(() => expect(publishMock).toHaveBeenCalled());
   expect(publishMock.mock.calls[0][0].templateId).toBe("builtin:blank");
@@ -178,8 +167,7 @@ it("carries the chosen template id through a Markdown-mode publish, and none whe
     </MemoryRouter>,
   );
   await screen.findByLabelText(/frame markdown source/i);
-  await userEvent.click(screen.getByRole("button", { name: /publish…/i }));
-  await userEvent.click(await screen.findByRole("button", { name: /^publish$/i }));
+  await userEvent.click(screen.getByRole("button", { name: /publish frame/i }));
 
   await waitFor(() => expect(publishMock).toHaveBeenCalled());
   expect(publishMock.mock.calls[0][0].templateId).toBe("");
