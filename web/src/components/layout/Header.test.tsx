@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -90,20 +90,11 @@ it("marks the account menu link for the current section as the current page", as
   mockAuthenticated();
   renderHeader("/connect/github");
 
-  expect(screen.getByRole("link", { name: "Frames" })).not.toHaveAttribute("aria-current");
   pointerClick(screen.getByRole("button", { name: /account menu/i }));
   expect(await screen.findByRole("menuitem", { name: "Connect" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-});
-
-it("keeps only Frames in the header bar", () => {
-  mockAuthenticated();
-  renderHeader();
-
-  const nav = within(screen.getByRole("navigation"));
-  expect(nav.getAllByRole("link").map((l) => l.textContent)).toEqual(["Frames"]);
 });
 
 it("navigates from the account menu and closes it", async () => {
@@ -119,11 +110,19 @@ it("navigates from the account menu and closes it", async () => {
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 });
 
-it("links the logo to the homepage", () => {
+it("returns home from the logo, the only link in the header bar", () => {
   mockAuthenticated();
-  renderHeader();
+  renderHeader("/connect");
 
-  expect(screen.getByRole("link", { name: /go to homepage/i })).toHaveAttribute("href", "/");
+  const links = screen.getAllByRole("link");
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAccessibleName("Go to homepage");
+  expect(links[0]).toHaveAttribute("href", "/");
+
+  // jsdom does not follow links, so the path only changes if the router took
+  // the click instead of leaving the browser to reload the app.
+  fireEvent.click(links[0]);
+  expect(screen.getByTestId("path").textContent).toBe("/");
 });
 
 it("shows the bundled Nebari wordmark when the deployment is unbranded", () => {

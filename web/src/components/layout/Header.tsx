@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useMatch } from "react-router";
+import { Link, useLinkClickHandler, useMatch } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,46 +25,12 @@ import {
   DropdownMenuTrigger,
   dropdownMenuItemVariants,
 } from "@/components/ui/dropdown-menu";
-import {
-  MenuBarActions,
-  MenuBarBrand,
-  MenuBarNav,
-  NavigationMenu,
-  NavLink,
-} from "@/components/ui/navigation-menu";
+import { MenuBarActions, MenuBarBrand, NavigationMenu } from "@/components/ui/navigation-menu";
 import { isThemeMode, type ThemeMode } from "@/hooks/use-theme-preference";
 import { useTheme } from "@/hooks/theme-provider";
 import { useAuth } from "@/lib/auth/useAuth";
 import { brandLogo } from "@/lib/branding";
 import { cn } from "@/lib/utils";
-
-/**
- * Registry NavLink driven by the router: `useMatch` supplies the active state
- * the design system uses for the underline, and the anchor is swapped for a
- * router `Link` through Base UI's `render` prop. Hover uses the header token so
- * it reads the same as the account trigger sitting beside it.
- */
-function HeaderNavLink({
-  to,
-  end = false,
-  children,
-}: {
-  to: string;
-  end?: boolean;
-  children: ReactNode;
-}): ReactNode {
-  const active = useMatch({ path: to, end }) !== null;
-
-  return (
-    <NavLink
-      active={active}
-      className="text-header-foreground hover:bg-header-action-hover"
-      render={<Link to={to} />}
-    >
-      {children}
-    </NavLink>
-  );
-}
 
 /**
  * A page link inside the account menu. A real anchor, not an item with an
@@ -107,6 +73,9 @@ export function Header() {
   const { status, user, login, logout } = useAuth();
   const { data: me } = useQuery(FrameService.method.getMe, {});
   const { themeMode, isDarkMode, setThemeMode } = useTheme();
+  // MenuBarBrand is a plain anchor, which would reload the whole app. The logo
+  // is the only way home from the header, so route it in place.
+  const goHome = useLinkClickHandler<HTMLAnchorElement>("/");
 
   const isAuthenticated = status === "authenticated";
   const displayName = user?.profile?.name ?? me?.email ?? user?.profile?.email ?? "Account";
@@ -118,17 +87,9 @@ export function Header() {
 
   return (
     <NavigationMenu className="h-14 justify-between border-border bg-header pl-4 text-header-foreground">
-      <div className="flex items-center gap-6">
-        <MenuBarBrand href="/" aria-label="Go to homepage">
-          <img src={logo.src} alt={logo.alt} className="h-8 w-auto" />
-        </MenuBarBrand>
-
-        <MenuBarNav className="flex-none">
-          <HeaderNavLink to="/" end>
-            Frames
-          </HeaderNavLink>
-        </MenuBarNav>
-      </div>
+      <MenuBarBrand href="/" aria-label="Go to homepage" onClick={goHome}>
+        <img src={logo.src} alt={logo.alt} className="h-8 w-auto" />
+      </MenuBarBrand>
 
       <MenuBarActions className="gap-2">
         {isAuthenticated ? (
