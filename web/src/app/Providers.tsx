@@ -17,15 +17,15 @@ export const THEME_STORAGE_KEY = "nebari-frames:themeMode";
 
 // Inner component: builds the transport bound to the current auth context.
 function TransportLayer({ children }: { children: React.ReactNode }) {
-  const auth = useAuth();
+  const { getAccessToken } = useAuth();
   const transport = useMemo(
     () =>
       createTransport(
-        () => auth.getAccessToken(),
+        getAccessToken,
         // oidc-client-ts handles silent renew; re-read the current token.
-        async () => auth.getAccessToken(),
+        async () => getAccessToken(),
       ),
-    [auth],
+    [getAccessToken],
   );
   return (
     <TransportProvider transport={transport}>
