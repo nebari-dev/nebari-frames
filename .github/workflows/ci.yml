@@ -84,6 +84,10 @@ jobs:
             --set seed.orgSlug=test-org \
             --set seed.adminEmail=admin@example.com \
             > /tmp/render-nebariapp.yaml
+          # Without a health check the landing page tile stays at "Unknown", and
+          # kubeconform cannot catch that: the field is optional in the CRD.
+          grep -A2 'healthCheck:' /tmp/render-nebariapp.yaml | grep -qF 'path: /healthz' \
+            || { echo "::error::NebariApp render is missing the landing page health check"; exit 1; }
       - name: Template renders (dev mode)
         run: |
           helm template frames chart/ --set auth.devMode=true \
