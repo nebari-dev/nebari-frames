@@ -170,6 +170,7 @@ else                                         -> auth.oidc.* (self-managed OIDC)
 | `nebariapp.landingPage.category` | `Platform` | Tile category. |
 | `nebariapp.landingPage.healthCheck.enabled` | `true` | Probe the app and show its health on the tile. When `false`, the tile shows "Unknown". |
 | `nebariapp.landingPage.healthCheck.path` | `/healthz` | Path the landing page probes on the Service. |
+| `nebariapp.landingPage.icon` | `""` | Tile icon: an http(s) URL or a `data:` URI. Empty uses the built-in Frames icon. |
 | `nebariapp.auth.enabled` | `true` | When `true`, the operator provisions OIDC clients and the app uses them (see Auth modes above). |
 | `nebariapp.auth.scopes` | `[openid, profile, email]` | OIDC scopes requested. |
 
