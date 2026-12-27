@@ -168,6 +168,8 @@ else                                         -> auth.oidc.* (self-managed OIDC)
 | `nebariapp.landingPage.displayName` | `Frames` | Tile display name. |
 | `nebariapp.landingPage.description` | `Reusable context Frames for AI assistants, with a remote MCP endpoint.` | Tile description. |
 | `nebariapp.landingPage.category` | `Platform` | Tile category. |
+| `nebariapp.landingPage.healthCheck.enabled` | `true` | Probe the app and show its health on the tile. When `false`, the tile shows "Unknown". |
+| `nebariapp.landingPage.healthCheck.path` | `/healthz` | Path the landing page probes on the Service. |
 | `nebariapp.auth.enabled` | `true` | When `true`, the operator provisions OIDC clients and the app uses them (see Auth modes above). |
 | `nebariapp.auth.scopes` | `[openid, profile, email]` | OIDC scopes requested. |
 
