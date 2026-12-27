@@ -11,7 +11,7 @@ function fmtDate(ts?: Timestamp): string {
 
 export function FramesTable({ frames }: { frames: FrameSummary[] }) {
   return (
-    <Card className="overflow-hidden p-0">
+    <Card className="overflow-x-auto p-0">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">

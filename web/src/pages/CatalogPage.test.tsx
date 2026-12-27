@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -67,13 +67,42 @@ it("lists frames and filters by search", async () => {
   expect(screen.queryByText("hipaa")).not.toBeInTheDocument();
 });
 
-it("switches to the table view", async () => {
+it("opens in the table view, with the table toggle first", () => {
   useQueryMock.mockReturnValue(twoFrames);
   render(<MemoryRouter><CatalogPage /></MemoryRouter>);
-  await userEvent.click(screen.getByRole("button", { name: /table/i }));
-  const table = screen.getByRole("table");
-  expect(table).toBeInTheDocument();
+  expect(screen.getByRole("table")).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: /owner/i })).toBeInTheDocument();
+
+  const toggles = within(screen.getByRole("group", { name: /frame view/i })).getAllByRole("button");
+  expect(toggles.map((b) => b.getAttribute("aria-label"))).toEqual(["Table", "Cards", "Hierarchy"]);
+  expect(toggles[0]).toHaveAttribute("aria-pressed", "true");
+});
+
+it("switches to the cards view and back to the table", async () => {
+  useQueryMock.mockReturnValue(twoFrames);
+  render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+  await userEvent.click(screen.getByRole("button", { name: /cards/i }));
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /brand-voice/ })).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: /table/i }));
+  expect(screen.getByRole("table")).toBeInTheDocument();
+});
+
+it("opens directly in the cards view from a ?view=cards URL", () => {
+  useQueryMock.mockReturnValue(twoFrames);
+  render(<MemoryRouter initialEntries={["/?view=cards"]}><CatalogPage /></MemoryRouter>);
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /cards/i })).toHaveAttribute("aria-pressed", "true");
+});
+
+// jsdom does not paint, so this pins the DOM order that keeps the icon visible.
+it("draws the search icon after the input so the input does not cover it", () => {
+  useQueryMock.mockReturnValue(twoFrames);
+  const { container } = render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+  const icon = container.querySelector(".lucide-search")!;
+  const input = screen.getByPlaceholderText(/search frames/i);
+  expect(input.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("switches to the hierarchy view and hides the search box", async () => {

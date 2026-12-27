@@ -15,19 +15,21 @@ import { cn } from "@/lib/utils";
 
 const CARD_GRID = "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(20rem,1fr))]";
 
-const VIEWS = ["cards", "table", "hierarchy"] as const;
+const VIEWS = ["table", "cards", "hierarchy"] as const;
 type View = (typeof VIEWS)[number];
+// The default view is left out of the URL, so "/" and the toggle agree.
+const DEFAULT_VIEW: View = "table";
 
 const VIEW_META: { value: View; label: string; icon: typeof LayoutGrid }[] = [
-  { value: "cards", label: "Cards", icon: LayoutGrid },
   { value: "table", label: "Table", icon: Table2 },
+  { value: "cards", label: "Cards", icon: LayoutGrid },
   { value: "hierarchy", label: "Hierarchy", icon: GitFork },
 ];
 
 export function CatalogPage() {
   const [query, setQuery] = useState("");
   const [params, setParams] = useSearchParams();
-  const view: View = VIEWS.includes(params.get("view") as View) ? (params.get("view") as View) : "cards";
+  const view: View = VIEWS.includes(params.get("view") as View) ? (params.get("view") as View) : DEFAULT_VIEW;
   const focus = params.get("focus") ?? "";
 
   const { data, isLoading, error } = useQuery(FrameService.method.listFrames, {});
@@ -36,7 +38,7 @@ export function CatalogPage() {
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev);
-        if (next === "cards") p.delete("view");
+        if (next === DEFAULT_VIEW) p.delete("view");
         else p.set("view", next);
         if (next !== "hierarchy") p.delete("focus");
         return p;
@@ -60,7 +62,6 @@ export function CatalogPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         {showSearch && (
           <div className="relative w-full max-w-[41rem]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               placeholder="Search frames…"
@@ -68,6 +69,9 @@ export function CatalogPage() {
               onChange={(e) => setQuery(e.target.value)}
               className="h-9 pl-9"
             />
+            {/* After the Input, not before: Input's wrapper is positioned and
+                its background is opaque, so an earlier icon is painted over. */}
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           </div>
         )}
         <div className="ml-auto flex items-center gap-3">
@@ -92,9 +96,13 @@ export function CatalogPage() {
       {view === "hierarchy" ? (
         <HierarchyView focus={focus} />
       ) : isLoading ? (
-        <div className={CARD_GRID}>
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
-        </div>
+        view === "table" ? (
+          <Skeleton className="h-80 w-full" />
+        ) : (
+          <div className={CARD_GRID}>
+            {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
+          </div>
+        )
       ) : error ? (
         <p className="text-destructive">Could not load frames.</p>
       ) : frames.length === 0 ? (
