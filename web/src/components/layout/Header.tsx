@@ -1,7 +1,17 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { useQuery } from "@connectrpc/connect-query";
 import { FrameService } from "@gen/frames/v1/frame_service_pb";
-import { ChevronDown, LogOut, Monitor, Moon, Sun, User } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  Monitor,
+  Moon,
+  Plug,
+  ShieldCheck,
+  Sun,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useMatch } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/avatar";
@@ -13,6 +23,7 @@ import {
   DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  dropdownMenuItemVariants,
 } from "@/components/ui/dropdown-menu";
 import {
   MenuBarActions,
@@ -55,6 +66,35 @@ function HeaderNavLink({
   );
 }
 
+/**
+ * A page link inside the account menu. A real anchor, not an item with an
+ * onClick, so it can be opened in a new tab. Base UI keeps the menu open after
+ * a link by default, which would leave it covering the page just navigated to.
+ */
+function AccountMenuLink({
+  to,
+  icon: Icon,
+  children,
+}: {
+  to: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}): ReactNode {
+  const active = useMatch({ path: to, end: false }) !== null;
+
+  return (
+    <MenuPrimitive.LinkItem
+      closeOnClick
+      aria-current={active ? "page" : undefined}
+      className={cn(dropdownMenuItemVariants(), "leading-5 aria-[current=page]:font-medium")}
+      render={<Link to={to} />}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      {children}
+    </MenuPrimitive.LinkItem>
+  );
+}
+
 function initialsFor(value?: string | null): string {
   if (!value) return "";
   const base = value.includes("@") ? (value.split("@")[0] ?? value) : value;
@@ -87,8 +127,6 @@ export function Header() {
           <HeaderNavLink to="/" end>
             Frames
           </HeaderNavLink>
-          {me?.role === "admin" && <HeaderNavLink to="/admin">Admin</HeaderNavLink>}
-          <HeaderNavLink to="/connect">Connect</HeaderNavLink>
         </MenuBarNav>
       </div>
 
@@ -122,7 +160,20 @@ export function Header() {
                   ) : null}
                 </div>
 
-                <div className="py-2">
+                <div className="pt-2">
+                  <AccountMenuLink to="/connect" icon={Plug}>
+                    Connect
+                  </AccountMenuLink>
+                  {me?.role === "admin" && (
+                    <AccountMenuLink to="/admin" icon={ShieldCheck}>
+                      Admin
+                    </AccountMenuLink>
+                  )}
+                </div>
+
+                <DropdownMenuSeparator />
+
+                <div className="py-1">
                   <MenuPrimitive.RadioGroup
                     aria-label="Theme"
                     value={themeMode}
