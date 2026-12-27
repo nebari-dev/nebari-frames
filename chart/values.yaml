@@ -118,6 +118,9 @@ nebariapp:
     healthCheck:
       enabled: true
       path: /healthz
+    # Tile icon: an http(s) URL or a data: URI. Empty uses the built-in Frames
+    # icon (files/icon.svg).
+    icon: ""
   auth:
     enabled: true
     scopes:
