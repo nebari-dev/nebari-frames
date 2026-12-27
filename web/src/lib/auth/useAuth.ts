@@ -1,14 +1,18 @@
 import { createContext, useContext } from "react";
 import type { User } from "oidc-client-ts";
 
-export type AuthStatus = "loading" | "anonymous" | "authenticated";
+// "signed-out" is an explicit sign-out in this tab. It is kept apart from
+// "anonymous" because only the latter signs in automatically.
+export type AuthStatus = "loading" | "anonymous" | "signed-out" | "authenticated";
 
 export interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
   getAccessToken: () => string | undefined;
-  login: () => Promise<void>;
-  completeLogin: () => Promise<void>;
+  // Rejects when the identity provider cannot be reached.
+  login: (returnTo?: string) => Promise<void>;
+  // Resolves to the in-app path the user was opening when sign-in started.
+  completeLogin: () => Promise<string>;
   logout: () => Promise<void>;
 }
 

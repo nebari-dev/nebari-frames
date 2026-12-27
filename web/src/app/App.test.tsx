@@ -11,6 +11,7 @@ vi.mock("@/lib/auth/userManager", () => ({
     getUser: vi.fn(async () => ({ expired: false, access_token: "tok", profile: { email: "test@example.com" } })),
     signinRedirect: vi.fn(),
     removeUser: vi.fn(),
+    events: { addUserLoaded: vi.fn() },
   }),
 }));
 
