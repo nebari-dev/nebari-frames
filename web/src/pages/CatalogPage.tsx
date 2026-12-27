@@ -59,9 +59,11 @@ export function CatalogPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* One row from md up, where the search gives way to the actions. Below
+          that the search takes its own row. Every control is h-9. */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
         {showSearch && (
-          <div className="relative w-full max-w-[41rem]">
+          <div className="relative w-full md:max-w-[41rem] md:flex-1">
             <Input
               type="search"
               placeholder="Search frames…"
@@ -74,21 +76,37 @@ export function CatalogPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           </div>
         )}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 md:ml-auto md:shrink-0 md:flex-nowrap md:gap-3">
           <ViewToggle view={view} onChange={setView} />
           {data?.canCreate && (
-            <>
+            // The labels shorten on a phone; aria-label keeps the full name.
+            <div className="ml-auto flex items-center gap-2 md:gap-3">
               {/* Importing an existing .frame.md is a first-class way to add a
                   frame, not a hidden alternative to starting from scratch. */}
-              <Button variant="outline" render={<Link to="/frames/new?import=1" />}>
+              <Button
+                variant="outline"
+                size="lg"
+                className="px-2.5 sm:px-4"
+                aria-label="Import .frame.md"
+                render={<Link to="/frames/new?import=1" />}
+              >
                 <Upload />
-                Import .frame.md
+                <span>
+                  Import<span className="max-sm:hidden"> .frame.md</span>
+                </span>
               </Button>
-              <Button render={<Link to="/frames/new" />}>
+              <Button
+                size="lg"
+                className="px-2.5 sm:px-4"
+                aria-label="Create new Frame"
+                render={<Link to="/frames/new" />}
+              >
                 <Plus />
-                Create new Frame
+                <span>
+                  Create<span className="max-sm:hidden"> new Frame</span>
+                </span>
               </Button>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -130,7 +148,7 @@ export function CatalogPage() {
 
 function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   return (
-    <div className="inline-flex gap-1 rounded-md border border-border/50 bg-muted/40 p-1" role="group" aria-label="Frame view">
+    <div className="inline-flex h-9 shrink-0 gap-1 rounded-md border border-border/50 bg-muted/40 p-1" role="group" aria-label="Frame view">
       {VIEW_META.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
@@ -140,7 +158,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
           aria-pressed={view === value}
           onClick={() => onChange(value)}
           className={cn(
-            "flex items-center justify-center rounded-[6px] p-1.5 outline-none",
+            "flex w-8 items-center justify-center rounded-[6px] outline-none",
             "motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-ring",
             view === value
               ? "bg-background text-foreground shadow-sm"

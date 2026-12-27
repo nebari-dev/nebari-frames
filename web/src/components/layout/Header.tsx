@@ -1,9 +1,19 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { useQuery } from "@connectrpc/connect-query";
 import { FrameService } from "@gen/frames/v1/frame_service_pb";
-import { ChevronDown, LogOut, Monitor, Moon, Sun, User } from "lucide-react";
+import {
+  ChevronDown,
+  LogOut,
+  Monitor,
+  Moon,
+  Plug,
+  ShieldCheck,
+  Sun,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useMatch } from "react-router";
+import { Link, useLinkClickHandler, useMatch } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,14 +23,9 @@ import {
   DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  dropdownMenuItemVariants,
 } from "@/components/ui/dropdown-menu";
-import {
-  MenuBarActions,
-  MenuBarBrand,
-  MenuBarNav,
-  NavigationMenu,
-  NavLink,
-} from "@/components/ui/navigation-menu";
+import { MenuBarActions, MenuBarBrand, NavigationMenu } from "@/components/ui/navigation-menu";
 import { isThemeMode, type ThemeMode } from "@/hooks/use-theme-preference";
 import { useTheme } from "@/hooks/theme-provider";
 import { useAuth } from "@/lib/auth/useAuth";
@@ -28,30 +33,31 @@ import { brandLogo } from "@/lib/branding";
 import { cn } from "@/lib/utils";
 
 /**
- * Registry NavLink driven by the router: `useMatch` supplies the active state
- * the design system uses for the underline, and the anchor is swapped for a
- * router `Link` through Base UI's `render` prop. Hover uses the header token so
- * it reads the same as the account trigger sitting beside it.
+ * A page link inside the account menu. A real anchor, not an item with an
+ * onClick, so it can be opened in a new tab. Base UI keeps the menu open after
+ * a link by default, which would leave it covering the page just navigated to.
  */
-function HeaderNavLink({
+function AccountMenuLink({
   to,
-  end = false,
+  icon: Icon,
   children,
 }: {
   to: string;
-  end?: boolean;
+  icon: LucideIcon;
   children: ReactNode;
 }): ReactNode {
-  const active = useMatch({ path: to, end }) !== null;
+  const active = useMatch({ path: to, end: false }) !== null;
 
   return (
-    <NavLink
-      active={active}
-      className="text-header-foreground hover:bg-header-action-hover"
+    <MenuPrimitive.LinkItem
+      closeOnClick
+      aria-current={active ? "page" : undefined}
+      className={cn(dropdownMenuItemVariants(), "leading-5 aria-[current=page]:font-medium")}
       render={<Link to={to} />}
     >
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
       {children}
-    </NavLink>
+    </MenuPrimitive.LinkItem>
   );
 }
 
@@ -67,6 +73,9 @@ export function Header() {
   const { status, user, login, logout } = useAuth();
   const { data: me } = useQuery(FrameService.method.getMe, {});
   const { themeMode, isDarkMode, setThemeMode } = useTheme();
+  // MenuBarBrand is a plain anchor, which would reload the whole app. The logo
+  // is the only way home from the header, so route it in place.
+  const goHome = useLinkClickHandler<HTMLAnchorElement>("/");
 
   const isAuthenticated = status === "authenticated";
   const displayName = user?.profile?.name ?? me?.email ?? user?.profile?.email ?? "Account";
@@ -78,19 +87,9 @@ export function Header() {
 
   return (
     <NavigationMenu className="h-14 justify-between border-border bg-header pl-4 text-header-foreground">
-      <div className="flex items-center gap-6">
-        <MenuBarBrand href="/" aria-label="Go to homepage">
-          <img src={logo.src} alt={logo.alt} className="h-8 w-auto" />
-        </MenuBarBrand>
-
-        <MenuBarNav className="flex-none">
-          <HeaderNavLink to="/" end>
-            Frames
-          </HeaderNavLink>
-          {me?.role === "admin" && <HeaderNavLink to="/admin">Admin</HeaderNavLink>}
-          <HeaderNavLink to="/connect">Connect</HeaderNavLink>
-        </MenuBarNav>
-      </div>
+      <MenuBarBrand href="/" aria-label="Go to homepage" onClick={goHome}>
+        <img src={logo.src} alt={logo.alt} className="h-8 w-auto" />
+      </MenuBarBrand>
 
       <MenuBarActions className="gap-2">
         {isAuthenticated ? (
@@ -122,7 +121,20 @@ export function Header() {
                   ) : null}
                 </div>
 
-                <div className="py-2">
+                <div className="pt-2">
+                  <AccountMenuLink to="/connect" icon={Plug}>
+                    Connect
+                  </AccountMenuLink>
+                  {me?.role === "admin" && (
+                    <AccountMenuLink to="/admin" icon={ShieldCheck}>
+                      Admin
+                    </AccountMenuLink>
+                  )}
+                </div>
+
+                <DropdownMenuSeparator />
+
+                <div className="py-1">
                   <MenuPrimitive.RadioGroup
                     aria-label="Theme"
                     value={themeMode}

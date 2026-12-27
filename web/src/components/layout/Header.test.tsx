@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
 const authMock = vi.fn();
@@ -21,11 +21,16 @@ function pointerClick(el: Element) {
   fireEvent.click(el);
 }
 
+function CurrentPath() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
+
 function renderHeader(path = "/") {
   return render(
     <ThemeProvider storageKey={THEME_STORAGE_KEY}>
       <MemoryRouter initialEntries={[path]}>
         <Header />
+        <CurrentPath />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -81,19 +86,43 @@ it("offers a Sign in button when anonymous", () => {
   expect(screen.queryByRole("button", { name: /account menu/i })).not.toBeInTheDocument();
 });
 
-it("marks the nav link for the current section as the current page", () => {
+it("marks the account menu link for the current section as the current page", async () => {
   mockAuthenticated();
   renderHeader("/connect/github");
 
-  expect(screen.getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Frames" })).not.toHaveAttribute("aria-current");
+  pointerClick(screen.getByRole("button", { name: /account menu/i }));
+  expect(await screen.findByRole("menuitem", { name: "Connect" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
-it("links the logo to the homepage", () => {
+it("navigates from the account menu and closes it", async () => {
   mockAuthenticated();
   renderHeader();
 
-  expect(screen.getByRole("link", { name: /go to homepage/i })).toHaveAttribute("href", "/");
+  pointerClick(screen.getByRole("button", { name: /account menu/i }));
+  const connect = await screen.findByRole("menuitem", { name: "Connect" });
+  expect(connect).toHaveAttribute("href", "/connect");
+  pointerClick(connect);
+
+  expect(screen.getByTestId("path")).toHaveTextContent("/connect");
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+});
+
+it("returns home from the logo, the only link in the header bar", () => {
+  mockAuthenticated();
+  renderHeader("/connect");
+
+  const links = screen.getAllByRole("link");
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAccessibleName("Go to homepage");
+  expect(links[0]).toHaveAttribute("href", "/");
+
+  // jsdom does not follow links, so the path only changes if the router took
+  // the click instead of leaving the browser to reload the app.
+  fireEvent.click(links[0]);
+  expect(screen.getByTestId("path").textContent).toBe("/");
 });
 
 it("shows the bundled Nebari wordmark when the deployment is unbranded", () => {

@@ -15,24 +15,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, it, beforeEach } from "vitest";
 import { ThemeProvider } from "@/hooks/theme-provider";
-import { AppShell } from "./AppShell";
 import { AppRoutes } from "./routes";
 
 // Default: no error, no role (member but not admin) - satisfies RequireMembership
 beforeEach(() => {
   useQueryMock.mockReturnValue({ data: { role: "viewer" }, isLoading: false, error: null });
-});
-
-it("renders a Connect link in the header", () => {
-  render(
-    <ThemeProvider>
-      <MemoryRouter>
-        <AppShell />
-      </MemoryRouter>
-    </ThemeProvider>,
-  );
-  const link = screen.getByRole("link", { name: /^connect$/i });
-  expect(link).toHaveAttribute("href", "/connect");
 });
 
 it("renders AdminHomePage at /admin for an admin user", () => {
