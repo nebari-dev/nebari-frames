@@ -1,0 +1,108 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "08:00"
+      timezone: "US/Eastern"
+    groups:
+      # vite, its plugins, and vitest are locked together by peer ranges, so a
+      # lone plugin bump can't install. Group them with majors included so the
+      # toolchain moves as one.
+      vite-toolchain:
+        applies-to: version-updates
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "vitest"
+          - "@vitest/*"
+      # Group all remaining patch and minor updates into a single PR
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+    # Other major updates are not grouped, so each opens its own PR
+    ignore:
+      # Node type majors follow the Node version, which is raised by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Stay on TypeScript 6.x. typescript-eslint does not support 7 yet.
+      - dependency-name: "typescript"
+        versions: [">=7"]
+
+  - package-ecosystem: "npm"
+    directory: "/docs/site"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "08:00"
+      timezone: "US/Eastern"
+    groups:
+      # Keep Astro docs packages together so compatible versions move in one PR
+      astro-docs:
+        applies-to: version-updates
+        patterns:
+          - "astro"
+          - "astro-*"
+          - "@astrojs/*"
+          - "@nebari/starlight"
+          - "starlight-*"
+      # Group all patch and minor updates into a single PR
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+    # Non-Astro major updates are not grouped, so each opens its own PR
+
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "08:00"
+      timezone: "US/Eastern"
+    groups:
+      # Group all patch and minor updates into a single PR
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+    # Major updates are not grouped, so each opens its own PR
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "08:00"
+      timezone: "US/Eastern"
+    ignore:
+      # The Node major is also set in the CI and docs workflows; move them
+      # together on purpose, and raise this cap with them.
+      - dependency-name: "node"
+        versions: [">=23"]
+    groups:
+      # Group all base-image updates into a single PR
+      docker-base-images:
+        applies-to: version-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      day: "monday"
+      time: "08:00"
+      timezone: "US/Eastern"
+    groups:
+      # Group all GitHub Actions updates into a single PR
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"

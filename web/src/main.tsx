@@ -4,7 +4,7 @@ import { BrowserRouter } from "react-router";
 import { Providers } from "@/app/Providers";
 import { App } from "@/app/App";
 import { applyBranding, loadBranding } from "@/lib/branding";
-import "@fontsource-variable/geist";
+import "@fontsource-variable/geist/index.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@/styles.css";

@@ -16,7 +16,6 @@
     "isolatedModules": true,
     "noEmit": true,
     "types": ["vitest/globals", "@testing-library/jest-dom"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "@gen/*": ["../gen/ts/*"],
