@@ -144,9 +144,7 @@ jobs:
                    /tmp/render-trustbundle.yaml /tmp/render-mcpaudience.yaml; do
             echo "::group::kubeconform ${f}"
             # Pinned for the same reason golangci-lint is: a new release must
-            # not change gate behavior without a deliberate bump. v0.8+ needs
-            # go >= 1.26, which setup-go's GOTOOLCHAIN=local forbids on this
-            # repo's go 1.25 toolchain; bump both together.
+            # not change gate behavior without a deliberate bump.
             go run github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0 \
               -strict -summary -ignore-missing-schemas \
               -schema-location default \
