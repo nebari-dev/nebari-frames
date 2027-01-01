@@ -1,7 +1,7 @@
 import { type FrameDoc, DEFAULT_VISIBILITY } from "@/lib/frame-yaml";
 
 export interface AuthoringForm extends FrameDoc {
-  changelog: string;
+  changelog?: string;
 }
 
 // Strips rows the user left blank so client + server agree on emptiness.
