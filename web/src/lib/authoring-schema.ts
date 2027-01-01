@@ -22,7 +22,12 @@ export const contentSlotsSchema = z.object({
     .array(termSchema)
     .optional()
     .refine(
-      (terms) => !terms || new Set(terms.map((t) => t.term)).size === terms.length,
+      (terms) => {
+        // zod 4 runs this even when a row failed its own rule, so blank terms
+        // are skipped: they already report "must not be empty".
+        const named = (terms ?? []).map((t) => t.term).filter((term) => term !== "");
+        return new Set(named).size === named.length;
+      },
       { message: "duplicate term within slot" },
     ),
   rules: nonEmptyList,
@@ -58,7 +63,7 @@ export const authoringSchema = z.object({
   extends: z.array(extendSchema).optional(),
   excludes: z.array(z.string().trim().min(1)).optional(),
   slots: contentSlotsSchema,
-}) satisfies z.ZodType<FrameDoc>;
+}) satisfies z.ZodType<FrameDoc, FrameDoc>;
 
 // Resolver schema for the form: includes the version-scoped changelog. Used so
 // zodResolver does not strip `changelog` from the submitted values (z.object

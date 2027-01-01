@@ -367,7 +367,7 @@ export function FrameAuthoringPage({ mode }: { mode: "create" | "edit" }) {
         onSuccess: (res) => {
           try {
             const doc = parseFrameContent(res.yaml);
-            methods.reset(docToForm(doc, methods.getValues("changelog")));
+            methods.reset(docToForm(doc, methods.getValues("changelog") ?? ""));
             setMarkdownErrors([]);
             setEditorMode("document");
           } catch {
