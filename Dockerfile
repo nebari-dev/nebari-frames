@@ -11,7 +11,7 @@ COPY gen/ts /src/gen/ts
 RUN npm run build
 
 # 2) Build the static Go binary with the SPA embedded.
-FROM golang:1.25 AS build
+FROM golang:1.27 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
