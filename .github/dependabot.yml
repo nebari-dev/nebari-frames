@@ -29,10 +29,9 @@ updates:
       # Node type majors follow the Node version, which is raised by hand.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # tsconfig.json relies on `baseUrl`, which TypeScript 6 reports as an
-      # error and 7 removes. Upgrade deliberately, not via a bot.
+      # Stay on TypeScript 6.x. typescript-eslint does not support 7 yet.
       - dependency-name: "typescript"
-        versions: [">=6"]
+        versions: [">=7"]
 
   - package-ecosystem: "npm"
     directory: "/docs/site"
