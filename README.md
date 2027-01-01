@@ -28,7 +28,7 @@ control** - who may read a Frame is decided by this registry's roles and grants.
 
 ## Run locally
 
-**Prerequisites:** Go 1.25.7+, Node 16+ (Docker also required for `make dev-auth`).
+**Prerequisites:** Go 1.26+, Node 22.12+ (Docker also required for `make dev-auth`).
 
 ### Fast UI loop - `make dev`
 

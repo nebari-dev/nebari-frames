@@ -4,7 +4,7 @@ title: Local Development
 
 Two loops cover local development, both documented in the project [Makefile](https://github.com/nebari-dev/nebari-frames/blob/main/Makefile) and [README](https://github.com/nebari-dev/nebari-frames#run-locally).
 
-**Prerequisites:** Go 1.25.7+, Node 16+ (Docker also required for `make dev-auth`).
+**Prerequisites:** Go 1.26+, Node 22.12+ (Docker also required for `make dev-auth`).
 
 ## Fast UI loop - `make dev`
 
